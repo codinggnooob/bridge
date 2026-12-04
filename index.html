@@ -89,7 +89,7 @@ input{flex:1;min-width:0}
   <p class="note">Sound alerts light the screen and vibrate on loud sounds. Feel captions turns speech into Morse taps for Deafblind users (Android phones).</p>
   <h2>Reply out loud</h2><div class="speakbox"></div>
 </section>
-<p class="note">Walk guard runs on your phone. Scene, Read, Braille, Cash and Sign send camera frames to Claude only when you use them. Bridge is an aid: keep your cane, guide or interpreter.</p>
+<p class="note">Walk guard and captions run on your phone. Scene, Read, Braille, Cash and Sign send camera frames to Bridge’s vision service only when you use them. Bridge is an aid: keep your cane, guide or interpreter.</p>
 </main>
 
 <nav class="tabs" role="tablist" aria-label="Modes">
@@ -112,7 +112,17 @@ function stopCam(){stream&&stream.getTracks().forEach(t=>t.stop());stream=null;$
 async function cam(v,face,torch){stopCam();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:face},width:{ideal:1280}},audio:false});v.srcObject=stream;await v.play();if(torch)stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:true}]}).catch(()=>{});return true}catch{return false}}
 const fail=n=>{const t='The camera is blocked. Allow camera access, or open this page directly in your phone’s browser.';out(n,t);say(t)};
 const shot=(v,w=768)=>new Promise(r=>{const c=document.createElement('canvas'),k=w/v.videoWidth;c.width=w;c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(r,'image/jpeg',.75)});
-async function ask(p,b){err='';try{const s=window.claude&&await claude.use('sample');if(!s){err='Claude is not available on this page.';return ''}const r=await s(p,{images:b,modelTier:'quick',cache:false});const t=(r.text||'').trim();if(!t)err='Nothing came back. Try again.';return t}catch(e){err=e&&e.code=='not_granted'?'Permission to ask Claude was declined.':e&&e.code=='rate_limited'?'Too many requests. Wait a moment and try again.':'Could not read that. Try again.';return ''}}
+const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)});
+async function ask(p,b,tier){err='';try{
+  // All vision requests go through our server route; the Cloudflare token stays server-side.
+  const images=await Promise.all(b.map(b64));
+  const r=await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p,images})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){err=j.error||'Could not read that. Try again.';return ''}
+  const t=(j.text||'').trim();
+  if(!t)err='Nothing came back. Try again.';
+  return t
+}catch(e){err='Could not read that. Check your internet connection and try again.';return ''}}
 
 /* SEE */
 const hints={walk:'Walk guard beeps faster as something gets close, and the sound pans left or right. Hold the phone upright, camera facing ahead.',scene:'Point the back camera ahead and tap the big button.',read:'Point at the text, then tap the big button.',braille:'Hold the phone 10 to 15 centimetres above the braille, back camera facing it, in good light. Then tap the big button.',cash:'Hold the note flat in front of the camera, then tap the big button.'};
@@ -124,7 +134,7 @@ $('#go1').onclick=async()=>{
   if(mode=='walk'){if(loop){stopGuard();stopCam();say('Walk guard off');return}if(!await cam(v,'environment'))return fail(1);return startGuard()}
   if(!stream&&!await cam(v,'environment',mode=='braille'))return fail(1);
   await sleep(mode=='braille'?1000:400);out(1,'Looking…');say('Looking');
-  const t=await ask(P[mode],[await shot(v)]);out(1,t||err);say(t||err);
+  const t=await ask(P[mode],[await shot(v)],mode=='braille'?'smart':'quick');out(1,t||err);say(t||err);
 };
 $('#v1').onclick=()=>$('#go1').click();
 function stopGuard(){clearInterval(loop);loop=0;$$('#bars i').forEach(i=>i.style.height='4%');$('#go1').textContent=lab1()}
@@ -175,10 +185,8 @@ $('#go3').onclick=async()=>{
     rec.onend=()=>{capsOn&&setTimeout(()=>{try{rec.start()}catch{}},200)};
     rec.onerror=e=>{if(/not-allowed|service-not-allowed/.test(e.error)){out(3,'The microphone is blocked. Allow it, or open this page directly in your browser.');stopCaps()}};
     try{rec.start()}catch{}return}
-  const d=window.claude&&await claude.use('dictation');
-  if(!d){out(3,'Live captions are not supported in this browser. Try Chrome or Safari.');return stopCaps()}
-  dict=d;d.onPartial(({text})=>cap('',text));d.onFinal(({text})=>cap(text,''));
-  try{await d.start()}catch{out(3,'The microphone is blocked.');stopCaps()}
+  out(3,'Live captions are not supported in this browser. Try Chrome or Safari.');
+  return stopCaps();
 };
 async function micOn(){try{micS=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});micA=new(window.AudioContext||webkitAudioContext)();const an=micA.createAnalyser();an.fftSize=512;micA.createMediaStreamSource(micS).connect(an);const b=new Uint8Array(512);let base=.02,cool=0;
   micT=setInterval(()=>{an.getByteTimeDomainData(b);let s=0;for(const q of b)s+=((q-128)/128)**2;const r=Math.sqrt(s/512);base=base*.97+r*.03;
@@ -200,7 +208,7 @@ function tab(t,quiet){stopGuard();stopSign();stopCaps();stopCam();micOff();$$('[
   $$('main>section').forEach(s=>s.hidden=s.id!=t);$$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==t));buzz(15);if(!quiet)say(TT[t])}
 $$('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
 $('#spd').onclick=e=>{const R=[[.8,'slow'],[1,'normal'],[1.35,'fast']],i=(R.findIndex(r=>r[0]==rate)+1)%3;rate=R[i][0];e.target.textContent='Speed: '+R[i][1];say('Voice speed '+R[i][1])};
-out(1,hints.walk);out(2,'Sign to the front camera and Claude reads it aloud. This is experimental, so use quick phrases for anything important.');out(3,'Tap Start captions. What people say appears here in large text.');
+out(1,hints.walk);out(2,'Sign to the front camera and Bridge’s vision model tries to translate it aloud. This is experimental, so use quick phrases for anything important.');out(3,'Tap Start captions. What people say appears here in large text.');
 $('#intro').onclick=()=>{$('#intro').hidden=true;tone(1,.01,0,0);say('Bridge. Three modes along the bottom: See, Sign and Hear. You are in See. Tap the big yellow button to start the walk guard.');tab('see',true)};
 </script>
 </body>
