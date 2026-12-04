@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bridge – senses for everyone</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6fb;--panel:#fff;--ink:#0b1020;--mute:#475072;--line:#0b1020;--hi:#ffd23f;--on-hi:#0b1020;--alert:#c9251a;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1020;--panel:#151d33;--ink:#fff6d1;--mute:#aab4d2;--line:#fff6d1;--alert:#e5392d;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0b1020;--panel:#151d33;--ink:#fff6d1;--mute:#aab4d2;--line:#fff6d1;--alert:#e5392d;color-scheme:dark}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+[hidden]{display:none!important}
+body{margin:0;height:100%;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:400 1.125rem/1.45 "Atkinson Hyperlegible",system-ui,sans-serif}
+header{display:flex;align-items:center;gap:.5rem;padding:.6rem 1rem}
+h1{margin:0;flex:1;font-size:1.8rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.2rem;margin:1.2rem 0 .5rem}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+.sm{min-height:52px;padding:0 1rem;border-radius:14px;border:3px solid var(--line);background:var(--panel);font-weight:700}
+.sos{background:var(--alert);color:#fff;border-color:var(--alert)}
+main{flex:1;overflow-y:auto;padding:0 1rem 1rem}
+.cam{position:relative;border-radius:22px;overflow:hidden;border:3px solid var(--line);background:var(--panel);aspect-ratio:4/3}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.bars{position:absolute;inset:auto 0 0 0;height:60%;display:flex;gap:6px;padding:0 8px 8px;align-items:flex-end;pointer-events:none}
+.bars i{flex:1;background:var(--hi);border:2px solid var(--on-hi);border-radius:8px 8px 0 0;height:4%;transition:height .1s}
+.chips{display:flex;gap:.5rem;overflow-x:auto;padding:.7rem 0}
+.chip{flex:none;min-height:52px;padding:0 1.1rem;border-radius:99px;border:3px solid var(--line);background:var(--panel);font-weight:700}
+.chip[aria-pressed=true],.tabs button[aria-selected=true]{background:var(--hi);color:var(--on-hi);border-color:var(--on-hi)}
+.go{display:block;width:100%;min-height:88px;margin-top:.7rem;border-radius:24px;border:3px solid var(--on-hi);background:var(--hi);color:var(--on-hi);font-size:1.6rem;font-weight:700}
+.out{min-height:4em;margin:.8rem 0;padding:.9rem 1rem;border-radius:18px;background:var(--panel);border-left:8px solid var(--hi);font-size:1.25rem}
+.out.big{font-size:clamp(1.8rem,8vw,2.6rem);line-height:1.2;font-weight:700}
+.phr{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.phr button{min-height:76px;padding:.4rem .6rem;border-radius:18px;border:3px solid var(--line);background:var(--panel);font-weight:700}
+.row{display:flex;gap:.5rem;margin-top:.8rem}
+input,select{min-height:56px;padding:0 1rem;border-radius:14px;border:3px solid var(--line);background:var(--panel)}
+input{flex:1;min-width:0}
+.note{color:var(--mute);font-size:.95rem}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;padding:.6rem 1rem;border-top:3px solid var(--line);background:var(--panel)}
+.tabs button{min-height:72px;border-radius:18px;border:3px solid transparent;background:transparent;font-weight:700;font-size:1.05rem;line-height:1.1}
+.tabs b{display:block;font-size:1.7rem}
+:focus-visible{outline:4px solid var(--alert);outline-offset:2px}
+.ov{position:fixed;inset:0;z-index:9;display:grid;place-items:center;text-align:center;width:100%;border:0;padding:calc(2rem + env(safe-area-inset-top,0px)) 2rem calc(2rem + env(safe-area-inset-bottom,0px));font-weight:700}
+#intro{background:var(--hi);color:var(--on-hi)}
+#sos,#flash{background:var(--alert);color:#fff}
+.huge{font-size:clamp(2.4rem,12vw,4rem);line-height:1.1}
+</style>
+</head>
+<body>
+<button class="ov" id="intro" aria-label="Start Bridge. Tap anywhere."><span class="huge">Bridge<br><span style="font-size:1.4rem">Tap anywhere to start</span></span></button>
+<button class="ov" id="sos" hidden><span class="huge">I NEED HELP<br><span style="font-size:1.4rem">Tap to stop the alarm</span></span></button>
+<div class="ov" id="flash" role="alert" hidden><span class="huge">Loud sound nearby</span></div>
+
+<header><h1>Bridge</h1><button class="sm" id="spd" aria-label="Voice speed">Speed: normal</button><button class="sm sos" id="sosb" aria-label="Emergency alarm">SOS</button></header>
+
+<main>
+<section id="see" role="tabpanel" aria-label="See">
+  <div class="cam"><video id="v1" playsinline muted aria-label="Camera view"></video><div class="bars" id="bars" aria-hidden="true"><i></i><i></i><i></i></div></div>
+  <div class="chips" role="group" aria-label="Mode" id="modes">
+    <button class="chip" data-m="walk" aria-pressed="true">Walk guard</button>
+    <button class="chip" data-m="scene" aria-pressed="false">Scene</button>
+    <button class="chip" data-m="read" aria-pressed="false">Read text</button>
+    <button class="chip" data-m="braille" aria-pressed="false">Braille</button>
+    <button class="chip" data-m="cash" aria-pressed="false">Cash</button>
+  </div>
+  <button class="go" id="go1">Start walk guard</button>
+  <p class="out" id="o1" aria-live="polite"></p>
+</section>
+
+<section id="sign" role="tabpanel" aria-label="Sign" hidden>
+  <div class="cam"><video id="v2" playsinline muted aria-label="Camera view"></video></div>
+  <div class="row"><select id="lang" aria-label="Sign language"><option value="any sign language (guess which one)">Any language</option><option value="American Sign Language">ASL</option><option value="Indian Sign Language">ISL</option><option value="British Sign Language">BSL</option></select></div>
+  <button class="go" id="go2">Start signing</button>
+  <p class="out big" id="o2" aria-live="polite"></p>
+  <h2>Quick phrases</h2><div class="phr" id="phr"></div>
+  <h2>Type to speak</h2><div class="speakbox"></div>
+</section>
+
+<section id="hear" role="tabpanel" aria-label="Hear" hidden>
+  <button class="go" id="go3">Start captions</button>
+  <p class="out big" id="o3" aria-live="polite"></p>
+  <div class="chips" role="group" aria-label="Options">
+    <button class="chip" data-tg="mic" aria-pressed="false">Sound alerts</button>
+    <button class="chip" data-tg="feel" aria-pressed="false">Feel captions</button>
+  </div>
+  <p class="note">Sound alerts light the screen and vibrate on loud sounds. Feel captions turns speech into Morse taps for Deafblind users (Android phones).</p>
+  <h2>Reply out loud</h2><div class="speakbox"></div>
+</section>
+<p class="note">Walk guard runs on your phone. Scene, Read, Braille, Cash and Sign send camera frames to Claude only when you use them. Bridge is an aid: keep your cane, guide or interpreter.</p>
+</main>
+
+<nav class="tabs" role="tablist" aria-label="Modes">
+  <button role="tab" data-t="see" aria-selected="true"><b aria-hidden="true">👁</b>See</button>
+  <button role="tab" data-t="sign" aria-selected="false"><b aria-hidden="true">🤟</b>Sign</button>
+  <button role="tab" data-t="hear" aria-selected="false"><b aria-hidden="true">👂</b>Hear</button>
+</nav>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const out=(n,t)=>{$('#o'+n).textContent=t},sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch{}};
+let rate=1,ac,stream,loop=0,mode='walk',signOn=false,capsOn=false,rec,dict,micS,micA,micT,feel=false,hist=[],err='',sosT;
+
+function say(t,keep){if(!t||!window.speechSynthesis)return;if(!keep)speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=rate;speechSynthesis.speak(u)}
+function tone(f,d,pan=0,v=.35){try{ac=ac||new(window.AudioContext||webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=f;g.gain.value=v;o.connect(g);let n=g;if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);n=p}n.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch{}}
+
+/* camera */
+function stopCam(){stream&&stream.getTracks().forEach(t=>t.stop());stream=null;$$('video').forEach(v=>v.srcObject=null)}
+async function cam(v,face,torch){stopCam();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:face},width:{ideal:1280}},audio:false});v.srcObject=stream;await v.play();if(torch)stream.getVideoTracks()[0].applyConstraints({advanced:[{torch:true}]}).catch(()=>{});return true}catch{return false}}
+const fail=n=>{const t='The camera is blocked. Allow camera access, or open this page directly in your phone’s browser.';out(n,t);say(t)};
+const shot=(v,w=768)=>new Promise(r=>{const c=document.createElement('canvas'),k=w/v.videoWidth;c.width=w;c.height=Math.round(v.videoHeight*k);c.getContext('2d').drawImage(v,0,0,c.width,c.height);c.toBlob(r,'image/jpeg',.75)});
+async function ask(p,b){err='';try{const s=window.claude&&await claude.use('sample');if(!s){err='Claude is not available on this page.';return ''}const r=await s(p,{images:b,modelTier:'quick',cache:false});const t=(r.text||'').trim();if(!t)err='Nothing came back. Try again.';return t}catch(e){err=e&&e.code=='not_granted'?'Permission to ask Claude was declined.':e&&e.code=='rate_limited'?'Too many requests. Wait a moment and try again.':'Could not read that. Try again.';return ''}}
+
+/* SEE */
+const hints={walk:'Walk guard beeps faster as something gets close, and the sound pans left or right. Hold the phone upright, camera facing ahead.',scene:'Point the back camera ahead and tap the big button.',read:'Point at the text, then tap the big button.',braille:'Hold the phone 10 to 15 centimetres above the braille, back camera facing it, in good light. Then tap the big button.',cash:'Hold the note flat in front of the camera, then tap the big button.'};
+const P={scene:'You are the eyes of a blind person. In at most three short sentences describe what is ahead, nearest hazards first (steps, poles, vehicles, people, water, doors). Use left, right or ahead and rough distance in steps. Plain words only.',read:'Read aloud all visible text in reading order. If there is none, say so. If it is too blurry, say which way to move the phone.',braille:'This photo shows braille. Read each dot cell and output the plain text it spells, assuming literary braille and naming the language if it is not English. Mark anything unclear as [unclear] and say whether to move closer, move away or add light. Never invent text.',cash:'Identify the banknote or coin: currency and denomination, and the total if there are several. Say if you are unsure.'};
+const lab1=()=>mode=='walk'?'Start walk guard':'Capture and speak';
+$$('#modes button').forEach(b=>b.onclick=()=>{stopGuard();stopCam();mode=b.dataset.m;$$('#modes button').forEach(x=>x.setAttribute('aria-pressed',x==b));$('#go1').textContent=lab1();out(1,hints[mode]);say(b.textContent+'. '+hints[mode])});
+$('#go1').onclick=async()=>{
+  const v=$('#v1');
+  if(mode=='walk'){if(loop){stopGuard();stopCam();say('Walk guard off');return}if(!await cam(v,'environment'))return fail(1);return startGuard()}
+  if(!stream&&!await cam(v,'environment',mode=='braille'))return fail(1);
+  await sleep(mode=='braille'?1000:400);out(1,'Looking…');say('Looking');
+  const t=await ask(P[mode],[await shot(v)]);out(1,t||err);say(t||err);
+};
+$('#v1').onclick=()=>$('#go1').click();
+function stopGuard(){clearInterval(loop);loop=0;$$('#bars i').forEach(i=>i.style.height='4%');$('#go1').textContent=lab1()}
+function startGuard(){
+  const W=48,H=36,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true}),v=$('#v1'),bars=$$('#bars i'),sm=[0,0,0];let prev=null,next=0,said=0;
+  $('#go1').textContent='Stop walk guard';out(1,'Walk guard is on.');say('Walk guard on');
+  loop=setInterval(()=>{
+    if(!v.videoWidth)return;x.drawImage(v,0,0,W,H);const d=x.getImageData(0,0,W,H).data,g=new Float32Array(W*H);
+    for(let i=0;i<W*H;i++)g[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];
+    const z=[0,0,0],e=[0,0,0],n=[0,0,0];
+    for(let y=6;y<H-1;y++)for(let q=0;q<W-1;q++){const k=y*W+q,s=q/16|0;n[s]++;e[s]+=Math.abs(g[k]-g[k+1])+Math.abs(g[k]-g[k+W]);if(prev)z[s]+=Math.abs(g[k]-prev[k])}
+    prev=g;const all=(z[0]+z[1]+z[2])/(n[0]+n[1]+n[2]);
+    for(let i=0;i<3;i++){const dd=z[i]/n[i],ee=e[i]/n[i],r=Math.max(0,Math.min(1,(dd-all*.9)/14+(ee<4?.5-ee/8:0)));sm[i]=sm[i]*.6+r*.4;bars[i].style.height=(4+sm[i]*96)+'%'}
+    const m=sm.indexOf(Math.max(...sm)),dg=sm[m],now=Date.now();
+    if(dg>.35&&now>next){tone(450+550*dg,.1,[-1,0,1][m]);buzz(dg>.7?[60,40,60]:30);next=now+700-560*dg;
+      if(dg>.75&&now-said>2500){said=now;say(['Left','Stop, ahead','Right'][m])}}
+  },120);
+}
+
+/* SIGN */
+['Yes','No','Thank you','Please wait','I need help','Where is the toilet?','Please speak slowly','I can’t speak. Please type or write to me.','Please call someone for me','I don’t understand'].forEach(t=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>say(t);$('#phr').append(b)});
+$$('.speakbox').forEach(b=>{b.innerHTML='<div class="row"><input aria-label="Type something to say out loud" placeholder="Type, then Speak" enterkeyhint="send"><button class="sm">Speak</button></div>';const i=b.querySelector('input'),f=()=>{say(i.value);i.value=''};b.querySelector('button').onclick=f;i.onkeydown=e=>e.key=='Enter'&&f()});
+function stopSign(){signOn=false;$('#go2').textContent='Start signing';stopCam()}
+$('#go2').onclick=async()=>{
+  if(signOn)return stopSign();
+  const v=$('#v2');if(!await cam(v,'user'))return fail(2);
+  signOn=true;$('#go2').textContent='Stop signing';out(2,'Watching…');say('Camera on. Start signing.');let last='';
+  while(signOn){
+    await sleep(600);const b=[];for(let i=0;i<4&&signOn;i++){b.push(await shot(v,512));await sleep(450)}
+    if(!signOn)break;
+    const t=await ask('These '+b.length+' frames, in time order, show one person signing in '+$('#lang').value+'. Translate what they signed into one short, natural English sentence. If nobody is signing or you cannot tell, reply exactly: ... Output only the sentence.',b);
+    if(!t&&err){out(2,err);say(err);stopSign();break}
+    if(t&&t!='...'&&t!=last){last=t;out(2,t);say(t)}
+  }
+};
+
+/* HEAR */
+const MC='.-,-...,-.-.,-..,.,..-.,--.,....,..,.---,-.-,.-..,--,-.,---,.--.,--.-,.-.,...,-,..-,...-,.--,-..-,-.--,--..'.split(',');
+function morse(t){const p=[];for(const w of t.toLowerCase().split(/\s+/)){let any=0;for(const ch of w){const m=MC[ch.charCodeAt(0)-97];if(!m)continue;any=1;for(const s of m)p.push(s=='.'?80:240,80);p[p.length-1]=240}if(any)p[p.length-1]=560}if(p.length)buzz(p.slice(0,-1))}
+function cap(f,t){if(f){hist.push(f.trim());hist=hist.slice(-3);if(feel)morse(f)}out(3,(hist.join(' ')+' '+t).trim()||'Listening…')}
+function stopCaps(){capsOn=false;try{rec&&rec.stop()}catch{}try{dict&&dict.stop()}catch{}$('#go3').textContent='Start captions'}
+$('#go3').onclick=async()=>{
+  if(capsOn)return stopCaps();
+  capsOn=true;hist=[];$('#go3').textContent='Stop captions';out(3,'Listening…');
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SR){rec=new SR();rec.continuous=true;rec.interimResults=true;rec.lang=navigator.language||'en-US';
+    rec.onresult=e=>{let f='',t='';for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)f+=r[0].transcript;else t+=r[0].transcript}cap(f,t)};
+    rec.onend=()=>{capsOn&&setTimeout(()=>{try{rec.start()}catch{}},200)};
+    rec.onerror=e=>{if(/not-allowed|service-not-allowed/.test(e.error)){out(3,'The microphone is blocked. Allow it, or open this page directly in your browser.');stopCaps()}};
+    try{rec.start()}catch{}return}
+  const d=window.claude&&await claude.use('dictation');
+  if(!d){out(3,'Live captions are not supported in this browser. Try Chrome or Safari.');return stopCaps()}
+  dict=d;d.onPartial(({text})=>cap('',text));d.onFinal(({text})=>cap(text,''));
+  try{await d.start()}catch{out(3,'The microphone is blocked.');stopCaps()}
+};
+async function micOn(){try{micS=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});micA=new(window.AudioContext||webkitAudioContext)();const an=micA.createAnalyser();an.fftSize=512;micA.createMediaStreamSource(micS).connect(an);const b=new Uint8Array(512);let base=.02,cool=0;
+  micT=setInterval(()=>{an.getByteTimeDomainData(b);let s=0;for(const q of b)s+=((q-128)/128)**2;const r=Math.sqrt(s/512);base=base*.97+r*.03;
+    if(r>Math.max(.2,base*4)&&Date.now()>cool){cool=Date.now()+4000;$('#flash').hidden=false;buzz([300,100,300]);setTimeout(()=>$('#flash').hidden=true,2500)}},100);return true}catch{return false}}
+function micOff(){clearInterval(micT);micS&&micS.getTracks().forEach(t=>t.stop());micS=null;try{micA&&micA.close()}catch{}}
+$$('[data-tg]').forEach(b=>b.onclick=async()=>{let on=b.getAttribute('aria-pressed')!='true';
+  if(b.dataset.tg=='feel')feel=on;
+  else if(on){if(!await micOn()){on=false;out(3,'The microphone is blocked.')}}
+  else micOff();
+  b.setAttribute('aria-pressed',on);say(b.textContent+(on?' on':' off'))});
+
+/* SOS */
+$('#sosb').onclick=()=>{$('#sos').hidden=false;let k=0;const f=()=>{tone(k++%2?1000:700,.45,0,.6);buzz([400,150,400]);if(k%6==1)say('Emergency. I need help. Please call for help.')};f();sosT=setInterval(f,600)};
+$('#sos').onclick=()=>{clearInterval(sosT);$('#sos').hidden=true;window.speechSynthesis&&speechSynthesis.cancel();buzz(0)};
+
+/* tabs, speed, start */
+const TT={see:'See. Walk guard, scene, read text, braille and cash.',sign:'Sign. Sign to the camera and the phone speaks, or use quick phrases.',hear:'Hear. Captions show what people say.'};
+function tab(t,quiet){stopGuard();stopSign();stopCaps();stopCam();micOff();$$('[data-tg]').forEach(b=>b.setAttribute('aria-pressed',false));feel=false;
+  $$('main>section').forEach(s=>s.hidden=s.id!=t);$$('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t==t));buzz(15);if(!quiet)say(TT[t])}
+$$('.tabs button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+$('#spd').onclick=e=>{const R=[[.8,'slow'],[1,'normal'],[1.35,'fast']],i=(R.findIndex(r=>r[0]==rate)+1)%3;rate=R[i][0];e.target.textContent='Speed: '+R[i][1];say('Voice speed '+R[i][1])};
+out(1,hints.walk);out(2,'Sign to the front camera and Claude reads it aloud. This is experimental, so use quick phrases for anything important.');out(3,'Tap Start captions. What people say appears here in large text.');
+$('#intro').onclick=()=>{$('#intro').hidden=true;tone(1,.01,0,0);say('Bridge. Three modes along the bottom: See, Sign and Hear. You are in See. Tap the big yellow button to start the walk guard.');tab('see',true)};
+</script>
+</body>
+</html>
