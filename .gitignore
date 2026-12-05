@@ -1,0 +1,4 @@
+.venv-include-export/
+tools/cache/*.pth
+tools/cache/*.download
+__pycache__/
