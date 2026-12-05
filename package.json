@@ -1,0 +1,12 @@
+{
+  "name": "bridge-on-device-isl",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Bridge static site with same-origin ONNX Runtime Web assets",
+  "scripts": {
+    "build": "node tools/build_site.mjs"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
+  }
+}
